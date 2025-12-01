@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Scaffold Design Tool Demo</title>
+<style> body { margin: 0; overflow: hidden; } </style>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.module.js';
+import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.158.0/examples/jsm/controls/OrbitControls.js';
+
+// Scaffold Design Tool Demo with Tube & Clip, All Predefined Systems, Export CSV & Image
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xf0f0f0);
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(20, 25, 30);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+const gridHelper = new THREE.GridHelper(50, 50);
+scene.add(gridHelper);
+
+const materials = {
+    standard: new THREE.MeshStandardMaterial({ color: 0x000000 }),
+    ledger: new THREE.MeshStandardMaterial({ color: 0x333333 }),
+    plank: new THREE.MeshStandardMaterial({ color: 0x8B4513 }),
+    tube: new THREE.MeshStandardMaterial({ color: 0x555555 }),
+    clip: new THREE.MeshStandardMaterial({ color: 0xff0000 }),
+};
+
+const scaffoldComponents = { 
+    standards: [2.0, 2.5, 3.0], 
+    ledgers: [2.0,2.5,3.0], 
+    planks:[2.0,2.5,3.0,3.5], 
+    tubes:[1.5,2.0,2.5], 
+    clips:[0.1]
+};
+let componentCount={standard:0,ledger:0,plank:0,tube:0,clip:0};
+const maxLoadPerPlank=200;
+
+const materialDiv = document.createElement('div');
+materialDiv.style.position='absolute';
+materialDiv.style.top='10px';
+materialDiv.style.left='10px';
+materialDiv.style.padding='10px';
+materialDiv.style.background='rgba(255,255,255,0.8)';
+materialDiv.style.fontFamily='Arial';
+document.body.appendChild(materialDiv);
+
+function updateMaterialDisplay(){
+materialDiv.innerHTML=`
+<b>Material Count:</b><br>
+Standards: ${componentCount.standard}<br>
+Ledgers: ${componentCount.ledger}<br>
+Planks: ${componentCount.plank}<br>
+Tubes: ${componentCount.tube}<br>
+Clips: ${componentCount.clip}<br>
+<b>Stability:</b> ${checkStability()}<br>
+<button id='exportCsvBtn'>Export CSV</button> 
+<button id='exportImgBtn'>Export Image</button><br>
+<b>Predefined Systems:</b> 
+<button id='layherBtn'>Layher 2x2</button> 
+<button id='cuplockBtn'>Cuplock 3x2</button> 
+<button id='ringlockBtn'>Ringlock</button> 
+<button id='atpacBtn'>AT-PAC</button> 
+<button id='customBtn'>Custom Layout</button>`;
+
+document.getElementById('exportCsvBtn').addEventListener('click',exportMaterialList);
+document.getElementById('exportImgBtn').addEventListener('click',exportImage);
+document.getElementById('layherBtn').addEventListener('click',()=>addPredefinedSystem('Layher'));
+document.getElementById('cuplockBtn').addEventListener('click',()=>addPredefinedSystem('Cuplock'));
+document.getElementById('ringlockBtn').addEventListener('click',()=>addPredefinedSystem('Ringlock'));
+document.getElementById('atpacBtn').addEventListener('click',()=>addPredefinedSystem('AT-PAC'));
+document.getElementById('customBtn').addEventListener('click',addCustomLayout);
+}
+
+function createStandard(x,y,z,h=2.0){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.2,h,16),materials.standard);
+    m.position.set(x,y+h/2,z);
+    scene.add(m);
+    componentCount.standard++;
+    updateMaterialDisplay();
+    return m;
+}
+function createLedger(x,y,z,l=2.0){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(l,0.2,0.2),materials.ledger);
+    m.position.set(x+l/2,y,z);
+    scene.add(m);
+    componentCount.ledger++;
+    updateMaterialDisplay();
+    return m;
+}
+function createPlank(x,y,z,l=2.0,load=0){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(l,0.1,0.5),materials.plank);
+    m.position.set(x+l/2,y,z);
+    scene.add(m);
+    componentCount.plank++;
+    if(load>maxLoadPerPlank)m.material.color.set(0xff0000);
+    updateMaterialDisplay();
+    return m;
+}
+function createTube(x,y,z,l=2.0){
+    const m=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.1,l,12),materials.tube);
+    m.position.set(x,y+l/2,z);
+    scene.add(m);
+    componentCount.tube++;
+    updateMaterialDisplay();
+    return m;
+}
+function createClip(x,y,z){
+    const m=new THREE.Mesh(new THREE.BoxGeometry(scaffoldComponents.clips[0],0.05,0.05),materials.clip);
+    m.position.set(x,y,z);
+    scene.add(m);
+    componentCount.clip++;
+    updateMaterialDisplay();
+    return m;
+}
+
+function checkStability(){return componentCount.standard<Math.ceil(componentCount.plank/2)?'UNSTABLE':'STABLE';}
+
+function exportMaterialList(){
+    const csv=`Component,Quantity\nStandards,${componentCount.standard}\nLedgers,${componentCount.ledger}\nPlanks,${componentCount.plank}\nTubes,${componentCount.tube}\nClips,${componentCount.clip}`;
+    const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='scaffold_material_list.csv';
+    link.click();
+}
+function exportImage(){
+    renderer.render(scene,camera);
+    const img=renderer.domElement.toDataURL('image/png');
+    const link=document.createElement('a');
+    link.href=img;
+    link.download='scaffold_plan.png';
+    link.click();
+}
+
+function addPredefinedSystem(system){
+    if(system==='Layher'){createStandard(0,0,0);createStandard(2,0,0);createLedger(0,2,0);createPlank(0,2.5,0);}
+    if(system==='Cuplock'){createStandard(0,0,0);createLedger(0,2,0);createPlank(0,2.5,0);}
+    if(system==='Ringlock'){createStandard(0,0,0);createLedger(0,2,0);createPlank(0,2.5,0);}
+    if(system==='AT-PAC'){createStandard(0,0,0);createLedger(0,2,0);createPlank(0,2.5,0);}
+}
+function addCustomLayout(){
+    const w=parseInt(prompt('Width','4')),d=parseInt(prompt('Depth','4')),h=parseInt(prompt('Height','4'));
+    for(let x=0;x<=w;x+=2){
+        for(let z=0;z<=d;z+=2){
+            for(let y=0;y<=h;y+=2){
+                createStandard(x,y,z);
+            }
+        }
+        for(let x2=0;x2<w;x2+=2){
+            for(let z2=0;z2<d;z2+=2){
+                createLedger(x2,2,z2);
+                createPlank(x2,2.5,z2);
+            }
+        }
+    }
+}
+
+scene.add(new THREE.AmbientLight(0xffffff,0.6));
+const dirLight=new THREE.DirectionalLight(0xffffff,0.8);
+dirLight.position.set(10,20,10);
+scene.add(dirLight);
+
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}
+animate();
+
+window.addEventListener('keydown',(e)=>{
+    if(e.key==='s')createStandard(Math.random()*5,0,Math.random()*5);
+    if(e.key==='l')createLedger(Math.random()*5,2,Math.random()*5);
+    if(e.key==='p')createPlank(Math.random()*5,2.5,Math.random()*5,2,Math.floor(Math.random()*250));
+    if(e.key==='t')createTube(Math.random()*5,0,Math.random()*5);
+    if(e.key==='c')createClip(Math.random()*5,2.5,Math.random()*5);
+});
+
+updateMaterialDisplay();
+console.log('Scaffold Design Tool Demo ready');
+</script>
+</body>
+</html>
